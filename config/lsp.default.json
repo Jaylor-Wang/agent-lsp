@@ -1,5 +1,9 @@
 {
-	"$comment": "LSP server registry for the `lsp` CLI. Schema follows omp's lsp.json (servers + rootMarkers + fileTypes + initOptions + settings + isLinter + disabled), plus `languageIds`, `timeouts` and `diagnostics` extensions.",
+	"$comment": "LSP server registry for the `lsp` CLI. Schema follows omp's lsp.json (servers + rootMarkers + fileTypes + initOptions + settings + isLinter + disabled), plus `languageIds`, `timeouts`, `daemon` and `diagnostics` extensions.",
+	"daemon": {
+		"enabled": true,
+		"idleTimeout": 300000
+	},
 	"servers": {
 		"typescript-native": {
 			"disabled": true
@@ -51,15 +55,11 @@
 				"jsconfig.json",
 				"package.json",
 				"vite.config.*",
-				"*.ts",
-				"*.tsx",
-				"*.js",
-				"*.jsx",
 				".git",
 				"."
 			],
 			"languageIds": { ".tsx": "typescriptreact", ".jsx": "javascriptreact" },
-			"initOptions": { "hostInfo": "dsh-lsp-cli" },
+			"initOptions": { "hostInfo": "agent-lsp" },
 			"settings": {
 				"typescript.tsserver.maxTsServerMemory": 3072,
 				"typescript.preferences.includePackageJsonAutoImports": "on",
@@ -74,7 +74,7 @@
 		"rust-analyzer": {
 			"command": "rust-analyzer",
 			"fileTypes": [".rs"],
-			"rootMarkers": ["Cargo.toml", "*.rs", ".git", "."],
+			"rootMarkers": ["Cargo.toml", ".git", "."],
 			"readyTimeout": 20000,
 			"timeouts": { "initialize": 40000, "request": 30000 }
 		},
@@ -83,7 +83,7 @@
 			"args": ["server"],
 			"isLinter": true,
 			"fileTypes": [".py", ".pyi"],
-			"rootMarkers": ["ruff.toml", ".ruff.toml", "pyproject.toml", "*.py", ".git", "."],
+			"rootMarkers": ["ruff.toml", ".ruff.toml", "pyproject.toml", ".git", "."],
 			"readyTimeout": 8000,
 			"timeouts": { "initialize": 15000, "request": 10000 }
 		},
@@ -98,7 +98,6 @@
 				"setup.cfg",
 				"requirements.txt",
 				"Pipfile",
-				"*.py",
 				".git",
 				"."
 			],

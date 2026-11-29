@@ -15,6 +15,7 @@
 ## ✨ Key Features
 
 - **🚀 Zero Runtime Dependencies**: Pure Node.js standard library implementation. Sub-millisecond cold start, minimal memory footprint.
+- **⚡ Warm Background Daemon Reuse**: Automatically pools persistent LSP server sessions per `(server, rootDir)` over local IPC (Windows Named Pipes / POSIX Unix sockets) with document hash sync (`didChange`) and idle auto-exit (default 5 min), cutting repeated `def`/`hover`/`diag` calls from seconds to ~100ms.
 - **🤖 Built for AI Agents**: Native support for DeepSeek Harness (DSH), OpenCodeInterpreter/OMP, Claude Code, Cursor, Windsurf, and custom terminal agent harnesses. Includes ready-to-use `SKILL.md`.
 - **🎯 Smart Column Auto-Snapping**: Automatically skips declaration keywords (`export`, `default`, `async`, `function`, `class`, `const`, `interface`, etc.) and snaps column 1 directly onto the identifier token.
 - **🔍 Symbol Targeting (`-s, --symbol <name>`)**: Locate symbols by name directly on any line without needing column calculation.
@@ -126,6 +127,20 @@ lsp diag src/server.ts
 # Project-wide sweep: Trigger project compiler/linter (tsc, cargo check, biome, etc.)
 lsp diag
 lsp diag src/
+```
+
+### 6. Background Daemon Management (`daemon`)
+```bash
+# Inspect active warm (server, rootDir) LSP sessions and remaining idle TTL
+lsp daemon status
+lsp daemon status --json
+
+# Stop all warm sessions and exit background daemon
+lsp daemon stop
+
+# Bypass daemon for a one-shot run, or override idle auto-exit timeout (ms)
+lsp hover src/client.ts:88 --no-daemon
+lsp def src/index.ts:42 --idle-timeout 600000
 ```
 
 ---

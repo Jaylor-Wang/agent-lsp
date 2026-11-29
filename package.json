@@ -1,6 +1,6 @@
 {
   "name": "@jaylor-wang/agent-lsp",
-  "version": "2.1.0",
+  "version": "2.5.0",
   "description": "Lightweight, zero-dependency, config-driven LSP client and compiler diagnostics CLI for AI coding agents and terminal workflows",
   "main": "src/lsp-cli.js",
   "bin": {
@@ -8,8 +8,8 @@
     "agent-lsp": "bin/lsp.js"
   },
   "scripts": {
-    "test": "node bin/lsp.js servers",
-    "lint": "biome check src/ bin/"
+    "test": "node --test test/*.test.js",
+    "lint": "biome check src/ bin/ test/"
   },
   "keywords": [
     "lsp",
