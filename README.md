@@ -153,9 +153,8 @@ lsp def src/index.ts:42 --idle-timeout 600000
 2. Environment variables: `$AGENT_LSP_CONFIG`, `$DSH_LSP_CONFIG`
 3. Project root: `./.lsp.json`
 4. DSH config: `~/.dsh/lsp.json`
-5. OMP config: `~/.omp/agent/lsp.json`
-6. System config: `~/.config/agent-lsp/lsp.json`
-7. Bundled fallback: `config/lsp.default.json`
+5. System config: `~/.config/agent-lsp/lsp.json`
+6. Bundled fallback: `config/lsp.default.json`
 
 ### Example `lsp.json`:
 ```json

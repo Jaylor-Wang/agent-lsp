@@ -130,7 +130,6 @@ function configCandidates(explicit) {
   if (process.env.DSH_LSP_CONFIG) out.push(process.env.DSH_LSP_CONFIG);
   out.push(path.join(process.cwd(), '.lsp.json'));
   out.push(path.join(os.homedir(), '.dsh', 'lsp.json'));
-  out.push(path.join(os.homedir(), '.omp', 'agent', 'lsp.json'));
   out.push(path.join(os.homedir(), '.config', 'agent-lsp', 'lsp.json'));
   out.push(path.join(os.homedir(), '.local', 'bin', 'lsp.json'));
   out.push(path.join(__dirname, '..', 'config', 'lsp.default.json'));

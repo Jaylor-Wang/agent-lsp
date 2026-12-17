@@ -31,7 +31,8 @@
 				"package.json",
 				"tsconfig.json",
 				"jsconfig.json",
-				"vite.config.*"
+				"vite.config.*",
+				"."
 			],
 			"readyTimeout": 8000,
 			"timeouts": { "initialize": 20000, "request": 10000 }

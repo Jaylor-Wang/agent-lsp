@@ -7,7 +7,7 @@ description: MUST USE when navigating code symbols (definitions, references, hov
 
 Use this skill for **symbol-level semantic navigation**, **project-wide symbol search**, **safe 2-phase semantic refactoring**, and **compiler/linter diagnostics gates** via the config-driven `lsp` CLI (`@jaylor-wang/agent-lsp`).
 
-Configuration resolves in priority order: `--config <path>` → `$AGENT_LSP_CONFIG` → `$DSH_LSP_CONFIG` → `./.lsp.json` → `~/.dsh/lsp.json` → `~/.omp/agent/lsp.json` → `~/.config/agent-lsp/lsp.json` → bundled `config/lsp.default.json`.
+Configuration resolves in priority order: `--config <path>` → `$AGENT_LSP_CONFIG` → `$DSH_LSP_CONFIG` → `./.lsp.json` → `~/.dsh/lsp.json` → `~/.config/agent-lsp/lsp.json` → bundled `config/lsp.default.json`.
 
 ---
 
