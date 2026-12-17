@@ -1,6 +1,7 @@
 const { spawn, spawnSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -19,6 +20,14 @@ const {
 } = require('./utils');
 
 const MAX_OPEN_DOCS = 100;
+
+function isBiomeLspProxy(server) {
+  const name = String(server?.name || '').toLowerCase();
+  const cmd = path.basename(String(server?.command || '')).toLowerCase();
+  const args = Array.isArray(server?.args) ? server.args : [];
+  const isBiome = name === 'biome' || cmd === 'biome' || cmd === 'biome.exe' || cmd === 'biome.cmd';
+  return isBiome && args.includes('lsp-proxy');
+}
 
 function hashContent(text) {
   return crypto.createHash('sha1').update(text).digest('hex');
@@ -65,8 +74,11 @@ class LspConnection {
     }
     const plan = spawnPlan(exe, this.server.args || []);
     this.spawnedViaShell = Boolean(plan.viaShell);
+    // Biome's lsp-proxy shares a detached __run_server that reads rootUri/workspaceFolders;
+    // spawning it from rootDir pins the workspace CWD on Windows and blocks deletion.
+    const spawnCwd = isBiomeLspProxy(this.server) ? os.tmpdir() : this.rootDir;
     this.proc = spawn(plan.cmd, plan.argv, {
-      cwd: this.rootDir,
+      cwd: spawnCwd,
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       windowsVerbatimArguments: plan.verbatim,
@@ -507,27 +519,35 @@ class LspConnection {
   }
 
   async close() {
+    const proc = this.proc;
     try {
-      if (this.proc && !this.proc.killed && !this.exited) {
+      if (proc && !proc.killed && !this.exited) {
         await Promise.race([this.request('shutdown', null, 800).catch(() => {}), sleep(300)]);
         this.notify('exit', null);
         for (let i = 0; i < 4 && !this.exited; i++) {
           await sleep(50);
         }
-        if (!this.exited && !this.proc.killed) {
-          if (IS_WIN && this.spawnedViaShell && this.proc.pid) {
-            spawnSync('taskkill', ['/pid', String(this.proc.pid), '/T', '/F'], {
+        if (!this.exited && !proc.killed) {
+          if (IS_WIN && this.spawnedViaShell && proc.pid) {
+            spawnSync('taskkill', ['/pid', String(proc.pid), '/T', '/F'], {
               stdio: 'ignore',
               windowsHide: true,
             });
           } else {
-            this.proc.kill();
+            proc.kill();
           }
         }
       }
     } catch {
       // process already gone
     } finally {
+      if (proc) {
+        // Detach stdio streams so orphaned grandchildren holding inherited pipes cannot hang exit.
+        proc.stdin?.destroy();
+        proc.stdout?.destroy();
+        proc.stderr?.destroy();
+        proc.unref?.();
+      }
       this.failAll(new Error('connection closed'));
     }
   }
@@ -592,6 +612,7 @@ async function withLspClient(server, rootDir, opts, fn) {
 
 module.exports = {
   LspConnection,
+  isBiomeLspProxy,
   runWithDirectClient,
   withLspClient,
 };

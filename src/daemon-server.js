@@ -11,8 +11,14 @@ const {
   getDaemonEndpoint,
   writeNdjson,
 } = require('./daemon-protocol');
-const { LspConnection } = require('./lsp-connection');
-const { IS_WIN } = require('./utils');
+const { LspConnection, isBiomeLspProxy } = require('./lsp-connection');
+const { IS_WIN, resolveExecutable } = require('./utils');
+
+function startupLockKey(server) {
+  if (!isBiomeLspProxy(server)) return null;
+  const resolved = resolveExecutable(server.command) || server.command;
+  return `biome-lsp-proxy:${IS_WIN ? String(resolved).toLowerCase() : String(resolved)}`;
+}
 
 class LspDaemonServer {
   constructor({
@@ -28,6 +34,7 @@ class LspDaemonServer {
     this.startedAt = Date.now();
     this.server = null;
     this.sessions = new Map();
+    this.startQueues = new Map();
     this.sockets = new Set();
     this.nextLeaseId = 1;
     this.emptyTimer = null;
@@ -200,6 +207,22 @@ class LspDaemonServer {
     session.lastUsedAt = Date.now();
   }
 
+  runSerializedStart(key, fn) {
+    if (!key) return fn();
+    const prev = this.startQueues.get(key) || Promise.resolve();
+    const next = prev.then(fn, fn);
+    const tail = next.then(
+      () => {
+        if (this.startQueues.get(key) === tail) this.startQueues.delete(key);
+      },
+      () => {
+        if (this.startQueues.get(key) === tail) this.startQueues.delete(key);
+      },
+    );
+    this.startQueues.set(key, tail);
+    return next;
+  }
+
   async acquireSession(params, heldLeases) {
     const { server, rootDir, timeout, readyTimeout, idleTimeout } = params;
     const sessionKey = computeSessionKey(server, rootDir);
@@ -234,8 +257,11 @@ class LspDaemonServer {
       this.emptySince = null;
       this.clearEmptyTimer();
 
-      session.startPromise = (async () => {
+      session.startPromise = this.runSerializedStart(startupLockKey(server), async () => {
         try {
+          if (this.stopping || this.sessions.get(sessionKey) !== session) {
+            throw new Error('daemon stopping');
+          }
           await client.start();
           if (client.proc) {
             client.proc.once('exit', () => {
@@ -254,7 +280,7 @@ class LspDaemonServer {
           await client.close();
           throw err;
         }
-      })();
+      });
     } else if (
       effectiveIdle !== session.idleTimeoutMs &&
       typeof idleTimeout === 'number' &&

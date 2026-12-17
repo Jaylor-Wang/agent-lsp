@@ -1,5 +1,18 @@
 #!/usr/bin/env node
+const fs = require('node:fs');
 const crashAfterOpen = process.argv.includes('--crash-after-open');
+const initDelayArg = process.argv.find((a) => a.startsWith('--init-delay='));
+const initDelayMs = initDelayArg ? Number.parseInt(initDelayArg.split('=')[1], 10) || 0 : 0;
+const logFileArg = process.argv.find((a) => a.startsWith('--log-file='));
+const logFile = logFileArg ? logFileArg.slice('--log-file='.length) : null;
+
+function logEvent(event) {
+  if (!logFile) return;
+  fs.appendFileSync(
+    logFile,
+    `${JSON.stringify({ pid: process.pid, cwd: process.cwd(), event })}\n`,
+  );
+}
 
 let buffer = Buffer.alloc(0);
 let nextServerId = 1000;
@@ -45,22 +58,28 @@ function handleMessage(msg) {
 
   switch (msg.method) {
     case 'initialize': {
-      send({
-        jsonrpc: '2.0',
-        id: msg.id,
-        result: {
-          capabilities: {
-            definitionProvider: true,
-            referencesProvider: true,
-            hoverProvider: true,
-            documentSymbolProvider: true,
-            workspaceSymbolProvider: true,
-            renameProvider: { prepareProvider: true },
-            codeActionProvider: true,
-            diagnosticProvider: { interFileDependencies: false, workspaceDiagnostics: false },
+      logEvent('init-start');
+      const reply = () => {
+        logEvent('init-end');
+        send({
+          jsonrpc: '2.0',
+          id: msg.id,
+          result: {
+            capabilities: {
+              definitionProvider: true,
+              referencesProvider: true,
+              hoverProvider: true,
+              documentSymbolProvider: true,
+              workspaceSymbolProvider: true,
+              renameProvider: { prepareProvider: true },
+              codeActionProvider: true,
+              diagnosticProvider: { interFileDependencies: false, workspaceDiagnostics: false },
+            },
           },
-        },
-      });
+        });
+      };
+      if (initDelayMs > 0) setTimeout(reply, initDelayMs);
+      else reply();
       return;
     }
     case 'initialized': {

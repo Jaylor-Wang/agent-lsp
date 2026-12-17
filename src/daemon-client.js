@@ -1,5 +1,6 @@
 const { spawn } = require('node:child_process');
 const net = require('node:net');
+const os = require('node:os');
 const path = require('node:path');
 
 const {
@@ -109,6 +110,7 @@ function connectSocket(endpoint, timeoutMs = 1000) {
 function spawnDetachedDaemon(endpoint, idleTimeoutMs) {
   const args = [DAEMON_ENTRY, '--socket', endpoint, '--idle-timeout', String(idleTimeoutMs)];
   const child = spawn(process.execPath, args, {
+    cwd: os.tmpdir(),
     detached: true,
     stdio: 'ignore',
     windowsHide: true,

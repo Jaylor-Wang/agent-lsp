@@ -93,6 +93,14 @@ test('findRootByMarkers walks up past "." fallback to locate project root', () =
     // Falls back to startDir when nothing matches
     const fallback = findRootByMarkers(nested, ['Cargo.toml', '.']);
     assert.equal(fallback, nested);
+
+    // Returns null when allowFallback is false and no marker matches
+    assert.equal(findRootByMarkers(nested, ['Cargo.toml'], { allowFallback: false }), null);
+    assert.equal(findRootByMarkers(nested, [], { allowFallback: false }), null);
+    assert.equal(
+      findRootByMarkers(nested, ['tsconfig.json'], { allowFallback: false }),
+      path.join(tmp, 'packages', 'app'),
+    );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

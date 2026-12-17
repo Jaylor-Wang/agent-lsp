@@ -244,10 +244,11 @@ function hasAnyMarker(dir, markers) {
   return false;
 }
 
-// Walk up from startDir until a real marker exists; falls back to startDir (i.e. '.').
-function findRootByMarkers(startDir, markers) {
+// Walk up from startDir until a real marker exists; falls back to startDir (or null when
+// allowFallback is false).
+function findRootByMarkers(startDir, markers, { allowFallback = true } = {}) {
   const realMarkers = (markers || []).filter((m) => m && m !== '.');
-  if (realMarkers.length === 0) return startDir;
+  if (realMarkers.length === 0) return allowFallback ? startDir : null;
 
   const compiled = realMarkers.map((marker) => ({
     marker,
@@ -277,7 +278,7 @@ function findRootByMarkers(startDir, markers) {
     cur = parent;
   }
 
-  return startDir;
+  return allowFallback ? startDir : null;
 }
 
 function isExecutableFile(candidate, isWin) {

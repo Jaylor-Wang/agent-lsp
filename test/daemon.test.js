@@ -226,3 +226,45 @@ test('detached background daemon CLI workflow: reuses warm PID, syncs edits, sup
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('LspDaemonServer serializes biome lsp-proxy startups across distinct rootDirs', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-lsp-daemon-serial-'));
+  const d1 = path.join(tmp, 'd1');
+  const d2 = path.join(tmp, 'd2');
+  const logFile = path.join(tmp, 'events.log');
+  fs.mkdirSync(d1, { recursive: true });
+  fs.mkdirSync(d2, { recursive: true });
+  const endpoint = uniqueSocket('serial');
+
+  const daemon = new LspDaemonServer({ endpoint, defaultIdleTimeoutMs: 5000, emptyGraceMs: 200 });
+  const server = {
+    name: 'biome',
+    command: process.execPath,
+    args: [MOCK_SERVER, 'lsp-proxy', '--init-delay=120', `--log-file=${logFile}`],
+    fileTypes: ['.json'],
+    timeouts: { initialize: 5000, request: 5000 },
+  };
+
+  await daemon.start();
+  try {
+    const [c1, c2] = await Promise.all([
+      acquireDaemonClient(server, d1, { daemonSocket: endpoint }),
+      acquireDaemonClient(server, d2, { daemonSocket: endpoint }),
+    ]);
+    await Promise.all([c1.close(), c2.close()]);
+
+    const events = fs
+      .readFileSync(logFile, 'utf-8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    assert.deepEqual(
+      events.map((e) => e.event),
+      ['init-start', 'init-end', 'init-start', 'init-end'],
+    );
+    assert.equal(daemon.startQueues.size, 0);
+  } finally {
+    await daemon.stop();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -184,3 +184,40 @@ test('CLI end-to-end contracts with mock LSP server: diag (-e/--json), def col-1
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('diag skips servers whose rootMarkers omit "." when no marker matches', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-lsp-skip-'));
+  try {
+    const jsonFile = path.join(tmp, 'data.json');
+    fs.writeFileSync(jsonFile, '{"a": 1}\n', 'utf-8');
+
+    const cfgPath = path.join(tmp, 'lsp.json');
+    fs.writeFileSync(
+      cfgPath,
+      JSON.stringify({
+        servers: {
+          biome: {
+            command: 'definitely-not-a-real-binary-should-not-run',
+            args: ['lsp-proxy'],
+            isLinter: true,
+            fileTypes: ['.json'],
+            rootMarkers: ['biome.json', 'package.json'],
+          },
+          vtsls: { disabled: true },
+        },
+      }),
+      'utf-8',
+    );
+
+    const res = runBin(['diag', jsonFile, '--config', cfgPath, '--no-daemon', '--json'], tmp);
+    assert.equal(res.status, 0, res.stderr);
+    const parsed = JSON.parse(res.stdout);
+    assert.equal(parsed.total, 0);
+    assert.equal(parsed.errors, 0);
+    assert.deepEqual(parsed.servers, [
+      { name: 'biome', status: 'skipped', count: 0, error: 'no matching root marker' },
+    ]);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

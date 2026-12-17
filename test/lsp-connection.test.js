@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { LspConnection, withLspClient } = require('../src/lsp-connection');
+const { LspConnection, isBiomeLspProxy, withLspClient } = require('../src/lsp-connection');
 const { isDebug, setDebug } = require('../src/utils');
 
 const MOCK_SERVER = path.join(__dirname, 'fixtures', 'mock-lsp-server.js');
@@ -140,6 +140,49 @@ test('LspConnection.settle aborts promptly if server crashes instead of waiting 
     const elapsed = Date.now() - started;
     assert.ok(elapsed < 3000, `expected fast abort on crash, got ${elapsed}ms`);
   } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('isBiomeLspProxy matches biome lsp-proxy only and spawns from os.tmpdir() with stdio cleaned on close', async () => {
+  assert.equal(isBiomeLspProxy({ name: 'biome', command: 'biome', args: ['lsp-proxy'] }), true);
+  assert.equal(isBiomeLspProxy({ command: 'C:\\bin\\biome.cmd', args: ['lsp-proxy'] }), true);
+  assert.equal(isBiomeLspProxy({ name: 'biome', command: 'biome', args: ['check'] }), false);
+  assert.equal(isBiomeLspProxy({ name: 'vtsls', command: 'vtsls', args: ['lsp-proxy'] }), false);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-lsp-biome-cwd-'));
+  const workDir = path.join(tmp, 'proj');
+  const logFile = path.join(tmp, 'events.log');
+  fs.mkdirSync(workDir, { recursive: true });
+
+  const conn = new LspConnection(
+    {
+      name: 'biome',
+      command: process.execPath,
+      args: [MOCK_SERVER, 'lsp-proxy', `--log-file=${logFile}`],
+      timeouts: { initialize: 5000, request: 5000 },
+    },
+    workDir,
+  );
+
+  try {
+    await conn.start();
+    await conn.initialize();
+    const events = fs
+      .readFileSync(logFile, 'utf-8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    assert.equal(fs.realpathSync(events[0].cwd), fs.realpathSync(os.tmpdir()));
+    // Project directory must remain removable while biome lsp-proxy is running.
+    fs.rmdirSync(workDir);
+    assert.equal(fs.existsSync(workDir), false);
+    await conn.close();
+    assert.equal(conn.proc.stdin.destroyed, true);
+    assert.equal(conn.proc.stdout.destroyed, true);
+    assert.equal(conn.proc.stderr.destroyed, true);
+  } finally {
+    await conn.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

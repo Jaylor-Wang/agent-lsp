@@ -766,7 +766,14 @@ async function runFileDiagnostics(filePath, opts) {
   // Query all matching servers concurrently while preserving deterministic output order.
   const serverResults = await Promise.all(
     servers.map(async (server) => {
-      const root = findRootByMarkers(path.dirname(abs), server.rootMarkers);
+      const allowFallback =
+        !Array.isArray(server.rootMarkers) ||
+        server.rootMarkers.length === 0 ||
+        server.rootMarkers.includes('.');
+      const root = findRootByMarkers(path.dirname(abs), server.rootMarkers, { allowFallback });
+      if (!root) {
+        return { server, status: 'skipped', items: [], error: 'no matching root marker' };
+      }
       try {
         const rawItems = await diagnosticsFromServer(server, abs, root, opts.diagTimeout, opts);
         const filtered = opts.errorsOnly
@@ -836,6 +843,10 @@ async function runFileDiagnostics(filePath, opts) {
 
   console.log(`[lsp diag] ${displayPath(abs)}`);
   for (const res of serverResults) {
+    if (res.status === 'skipped') {
+      console.log(`  ${res.server.name}: skipped (${res.error})`);
+      continue;
+    }
     if (res.status !== 'ok') {
       console.log(`  ${res.server.name}: unavailable (${res.error})`);
       continue;

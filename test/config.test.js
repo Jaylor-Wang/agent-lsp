@@ -26,6 +26,11 @@ test('default config rootMarkers contain no source-file catch-all globs', () => 
       );
     }
   }
+  assert.equal(
+    DEFAULT_CONFIG.servers.biome.rootMarkers.includes('.'),
+    false,
+    'biome rootMarkers must not fall back to "."',
+  );
 });
 
 test('mergeConfig deep-merges nested server objects without wiping defaults', () => {
@@ -111,4 +116,9 @@ test('selectWorkspaceServer chooses language server matching project markers ins
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+  assert.equal(
+    DEFAULT_CONFIG.servers.biome.rootMarkers.includes('.'),
+    false,
+    'biome rootMarkers must not fall back to "."',
+  );
 });
